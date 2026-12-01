@@ -6,7 +6,7 @@ import {
   updateModule,
   deleteModule,
 } from "./reducer";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import LessonControlButtons from "./LessonControlButtons";
 import ModulesControls from "./ModulesControls";
 import { BsGripVertical } from "react-icons/bs";
@@ -39,13 +39,13 @@ export default function Modules() {
     dispatch(addModule({ name: moduleName, course: cid })); // Dispatch Redux action
     setModuleName(""); // Clear the input
   };
-  const fetchModules = async () => {
+  const fetchModules = useCallback(async () => {
     const modules = await coursesClient.findModulesForCourse(cid as string);
     dispatch(setModules(modules));
-  };
+  }, [cid, dispatch]);
   useEffect(() => {
     fetchModules();
-  }, []);
+  }, [fetchModules]);
   const createModuleForCourse = async () => {
     if (!cid) return;
     const newModule = { name: moduleName, course: cid };

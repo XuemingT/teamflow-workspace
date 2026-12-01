@@ -1,10 +1,13 @@
-import "dotenv/config";
+import { hashPassword } from "./passwords.js";
+import dotenv from "dotenv";
+dotenv.config({ path: new URL(".env", import.meta.url) });
 import mongoose from "mongoose";
 import { TeamFlowChannel, TeamFlowEvent, TeamFlowMembership, TeamFlowProject, TeamFlowTask, TeamFlowTeam, TeamFlowTeamMembership, TeamFlowUser } from "./models.js";
 
 if (!process.env.MONGO_URL) throw new Error("MONGO_URL is required");
+if (process.env.NODE_ENV === "production") throw new Error("Demo seed is disabled in production");
 await mongoose.connect(process.env.MONGO_URL);
-const upsertUser = (user) => TeamFlowUser.findOneAndUpdate({ username: user.username }, user, { upsert: true, new: true, setDefaultsOnInsert: true });
+const upsertUser = async (user) => TeamFlowUser.findOneAndUpdate({ username: user.username }, { ...user, password: await hashPassword(user.password) }, { upsert: true, new: true, setDefaultsOnInsert: true });
 const [manager, lead, member, engineer, marketing] = await Promise.all([
   upsertUser({ username: "demo.manager", password: "Demo!2026", firstName: "Alex", lastName: "Morgan", email: "alex@teamflow.demo", role: "MANAGER" }),
   upsertUser({ username: "demo.lead", password: "Demo!2026", firstName: "Jordan", lastName: "Lee", email: "jordan@teamflow.demo", role: "LEAD" }),

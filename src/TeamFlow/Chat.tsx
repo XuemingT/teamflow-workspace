@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
 import { getChannelMessages, getChannels } from "../Kanbas/teamflowClient";
 import { REMOTE_SERVER } from "../api";
@@ -15,11 +15,11 @@ const time = (date?: string) => date ? new Intl.DateTimeFormat("en-US", { hour: 
 
 export default function Chat({ initialChannelId, refreshToken = 0 }: { initialChannelId?: string; refreshToken?: number }) {
   const [channels, setChannels] = useState<Channel[]>([]); const [activeId, setActiveId] = useState<string>(); const [messages, setMessages] = useState<Message[]>([]); const [body, setBody] = useState(""); const [error, setError] = useState(""); const bottomRef = useRef<HTMLDivElement>(null);
-  const refreshChannels = async () => { try { const next = await getChannels(); setChannels(next); setActiveId((active) => initialChannelId || active || next[0]?._id); } catch { setError("Could not load chat channels."); } };
-  useEffect(() => { refreshChannels(); }, [refreshToken]);
+  const refreshChannels = useCallback(async () => { try { const next = await getChannels(); setChannels(next); setActiveId((active) => initialChannelId || active || next[0]?._id); } catch { setError("Could not load chat channels."); } }, [initialChannelId]);
+  useEffect(() => { refreshChannels(); }, [refreshToken, refreshChannels]);
   useEffect(() => { if (initialChannelId) setActiveId(initialChannelId); }, [initialChannelId]);
   const active = useMemo(() => channels.find((channel) => channel._id === activeId), [channels, activeId]);
-  useEffect(() => { if (!activeId) return; getChannelMessages(activeId).then(setMessages).catch(() => setError("Could not load messages.")); socket ||= io(REMOTE_SERVER || window.location.origin, { withCredentials: true }); socket.emit("teamflow:join", { channelId: activeId }); const receive = (message: Message & { channelId: string }) => { if (message.channelId === activeId) setMessages((items) => [...items, message]); refreshChannels(); }; socket.on("teamflow:message", receive); return () => { socket?.off("teamflow:message", receive); }; }, [activeId]);
+  useEffect(() => { if (!activeId) return; getChannelMessages(activeId).then(setMessages).catch(() => setError("Could not load messages.")); socket ||= io(REMOTE_SERVER || window.location.origin, { withCredentials: true }); socket.emit("teamflow:join", { channelId: activeId }); const receive = (message: Message & { channelId: string }) => { if (message.channelId === activeId) setMessages((items) => [...items, message]); refreshChannels(); }; socket.on("teamflow:message", receive); return () => { socket?.off("teamflow:message", receive); }; }, [activeId, refreshChannels]);
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages.length, activeId]);
   const title = active?.type === "GROUP" ? `# ${active.name}` : nameOf(active?.members.find((member) => member._id !== CURRENT_USER.id));
   const send = () => { if (!body.trim() || !activeId) return; socket?.emit("teamflow:message", { channelId: activeId, body }); setBody(""); };

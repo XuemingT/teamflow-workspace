@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { setQuizStatus, setQuizzes, updateQuiz } from "./reducer";
@@ -49,7 +49,7 @@ const QuizList: React.FC = () => {
     setSearchTerm(term);
   };
 
-  const fetchQuizzes = async () => {
+  const fetchQuizzes = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -63,7 +63,7 @@ const QuizList: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [cid, dispatch]);
   const handleDeleteQuiz = async (quizId: string) => {
     try {
       // Make the API call first using the API function
@@ -79,7 +79,7 @@ const QuizList: React.FC = () => {
 
   useEffect(() => {
     fetchQuizzes();
-  }, [cid]);
+  }, [fetchQuizzes]);
 
   if (loading) {
     return (

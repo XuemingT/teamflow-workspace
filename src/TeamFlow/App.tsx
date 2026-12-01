@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import HomePage from "./pages/HomePage";
 import ProjectsPage from "./pages/ProjectsPage";
@@ -11,7 +11,7 @@ import CreateModal from "./CreateModal";
 import OnboardingTour from "./OnboardingTour";
 import PageOnboarding from "./PageOnboarding";
 import AccountSettings from "./AccountSettings";
-import { createEvent, createInvitation, createProject, createTask, getNotifications, getWorkspace, markAllNotificationsRead, markNotificationRead, respondToMeetingInvitation, signout, updateTaskStatus } from "../Kanbas/teamflowClient";
+import { getNotifications, getWorkspace, markAllNotificationsRead, markNotificationRead, respondToMeetingInvitation, signout, updateTaskStatus } from "../Kanbas/teamflowClient";
 import { CURRENT_USER, MEMBERS, PROJECTS, TASKS, replaceWorkspace } from "./data";
 
 export type Page = "home" | "projects" | "tasks" | "calendar" | "people" | "chat" | "updates";
@@ -285,18 +285,6 @@ function TopBar({ onMobileMenu, query, onQuery, results, onResult, notifications
   );
 }
 
-function LegacyCreateModal({ mode, onClose, onSaved }: { mode: Exclude<CreationMode, "groupChat"> | "invite"; onClose: () => void; onSaved: () => Promise<void> }) {
-  const [title, setTitle] = useState(""); const [description, setDescription] = useState(""); const [projectId, setProjectId] = useState(""); const [assigneeId, setAssigneeId] = useState(""); const [priority, setPriority] = useState("MEDIUM"); const [status, setStatus] = useState("BACKLOG"); const [date, setDate] = useState(""); const [endAt, setEndAt] = useState(""); const [email, setEmail] = useState(""); const [role, setRole] = useState("MEMBER"); const [saving, setSaving] = useState(false); const [error, setError] = useState("");
-  const members = Object.values(MEMBERS); const config = { task: "Create task", project: "Start a new project", event: "Create event", invite: "Invite a teammate" }[mode];
-  useEffect(() => { if (!projectId && PROJECTS[0]) setProjectId(PROJECTS[0].id); if (!assigneeId && members[0]) setAssigneeId(members[0].id); }, [projectId, assigneeId, members.length]);
-  const field = "w-full rounded-xl px-3 py-2.5 text-[13px] outline-none";
-  const label = "block text-[11px] font-semibold uppercase tracking-wide mb-1.5";
-  const save = async () => { try { setSaving(true); setError(""); if (mode !== "invite" && !title.trim()) throw new Error("A title is required"); if ((mode === "task" || mode === "event") && !projectId) throw new Error("Select a project after workspace data loads"); if (mode === "task") await createTask({ title, description, projectId, assigneeId, priority, status, dueDate: date || undefined }); if (mode === "project") await createProject({ name: title, description, dueDate: date || undefined }); if (mode === "event") await createEvent({ title, description, projectId, startsAt: date, endsAt: endAt || undefined }); if (mode === "invite") await createInvitation({ email, role }); await onSaved(); if (mode === "invite") window.alert(`Invitation for ${email} was saved as Pending.`); onClose(); } catch (err: any) { setError(err?.response?.data?.message || err.message || "Could not save this change."); } finally { setSaving(false); } };
-  return <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" onClick={onClose}><div className="absolute inset-0 bg-black/35" /><form onSubmit={(event) => { event.preventDefault(); save(); }} className="relative w-full max-w-md bg-white rounded-2xl p-6 max-h-[90vh] overflow-auto" style={{ border: "1px solid #EAECF0", boxShadow: "0 20px 45px rgba(17,24,39,.2)" }} onClick={(event) => event.stopPropagation()}><div className="flex items-start justify-between mb-5"><div><h2 className="text-[18px] font-bold text-[#111827]">{config}</h2><p className="text-[12px] mt-1" style={{ color: "#9CA3AF" }}>Saved to your TeamFlow workspace.</p></div><button type="button" onClick={onClose} className="text-[#9CA3AF] text-xl leading-none">×</button></div>{mode === "invite" ? <div className="space-y-3"><div><label className={label} style={{ color: "#6B7280" }}>Teammate — search a colleague or enter an email</label><input autoFocus required list="teamflow-colleagues" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Search name or type teammate@company.com" className={field} style={{ border: "1px solid #EAECF0" }} /><datalist id="teamflow-colleagues">{members.filter((member) => member.email).map((member) => <option key={member.id} value={member.email} label={`${member.name} · ${member.role}`} />)}</datalist></div><div><label className={label} style={{ color: "#6B7280" }}>Workspace role</label><select value={role} onChange={(e) => setRole(e.target.value)} className={field} style={{ border: "1px solid #EAECF0" }}><option value="MEMBER">Member</option><option value="LEAD">Lead</option></select></div></div> : <div className="space-y-3"><p className="text-[11px] font-medium" style={{ color: "#6B7280" }}>{mode === "task" ? "Task title · Description · Project · Assignee (person responsible) · Status · Priority · Due date" : mode === "event" ? "Event title · Description · Project · Start time · End time" : "Project name · Description · Due date"}</p><input autoFocus required value={title} onChange={(e) => setTitle(e.target.value)} placeholder={mode === "project" ? "Project name" : mode === "event" ? "Event title" : "Task title"} className={field} style={{ border: "1px solid #EAECF0" }} /><textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description (optional)" rows={3} className={field} style={{ border: "1px solid #EAECF0" }} />{mode !== "project" && <select required value={projectId} onChange={(e) => setProjectId(e.target.value)} aria-label="Project" className={field} style={{ border: "1px solid #EAECF0" }}><option value="" disabled>{PROJECTS.length ? "Project" : "Loading projects…"}</option>{PROJECTS.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select>}{mode === "task" && <><select value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} aria-label="Assignee — person responsible" className={field} style={{ border: "1px solid #EAECF0" }}>{members.map((member) => <option key={member.id} value={member.id}>Assignee: {member.name}</option>)}</select><div className="grid grid-cols-2 gap-3"><select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status" className={field} style={{ border: "1px solid #EAECF0" }}><option value="BACKLOG">Status: Backlog</option><option value="IN_PROGRESS">Status: In progress</option><option value="IN_REVIEW">Status: In review</option><option value="DONE">Status: Done</option></select><select value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Priority" className={field} style={{ border: "1px solid #EAECF0" }}><option value="LOW">Priority: Low</option><option value="MEDIUM">Priority: Medium</option><option value="HIGH">Priority: High</option><option value="URGENT">Priority: Urgent</option></select></div></>}<input required={mode === "event"} type={mode === "event" ? "datetime-local" : "date"} value={date} onChange={(e) => setDate(e.target.value)} aria-label={mode === "event" ? "Start time" : "Due date"} className={field} style={{ border: "1px solid #EAECF0" }} />{mode === "event" && <input type="datetime-local" value={endAt} onChange={(e) => setEndAt(e.target.value)} aria-label="End time" className={field} style={{ border: "1px solid #EAECF0" }} />}</div>}{error && <p className="text-[12px] mt-3 text-red-600">{error}</p>}<button disabled={saving} className="w-full mt-5 rounded-xl py-2.5 text-white text-[13px] font-semibold disabled:opacity-60" style={{ background: "#7C5CFC" }}>{saving ? "Saving…" : config}</button></form></div>;
-}
-
-// ─── App ──────────────────────────────────────────────────────────────────────
-
 export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -312,7 +300,7 @@ export default function App() {
 
   const refreshWorkspace = async () => { const [workspace, nextNotifications] = await Promise.all([getWorkspace(), getNotifications()]); replaceWorkspace(workspace); setNotifications(nextNotifications); setRevision((value) => value + 1); };
   useEffect(() => { refreshWorkspace().catch((error) => console.error("Could not load TeamFlow workspace", error)); }, []);
-  const results = useMemo(() => {
+  const results = (() => {
     const term = query.trim().toLowerCase();
     if (!term) return [];
     return [
@@ -320,7 +308,7 @@ export default function App() {
       ...TASKS.filter((task) => `${task.title} ${task.project}`.toLowerCase().includes(term)).map((task) => ({ kind: "Task" as const, label: task.title, detail: task.project, page: "projects" as Page })),
       ...Object.values(MEMBERS).filter((member) => `${member.name} ${member.role}`.toLowerCase().includes(term)).map((member) => ({ kind: "Member" as const, label: member.name, detail: member.role, page: "people" as Page })),
     ].slice(0, 8);
-  }, [query, revision]);
+  })();
 
   return (
     <div className="flex h-screen overflow-hidden" style={{ background: "#F5F6FA" }}>
